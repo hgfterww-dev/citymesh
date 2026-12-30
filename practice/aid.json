@@ -1,0 +1,59 @@
+{
+  "formatVersion": 1,
+  "scenarioId": "aid",
+  "title": "Practice \u00b7 Emergency funding",
+  "summary": "Apply to an existing city. For a clear contrast use 1,000 residents with no treasury, zero tax and random events off. Each grant is credited before upkeep.",
+  "events": [
+    {
+      "offsetTicks": 3,
+      "event": {
+        "eventId": "aid:1",
+        "type": "x_daily_grant",
+        "durationTicks": 5,
+        "params": {
+          "amountCents": 50000
+        }
+      }
+    },
+    {
+      "offsetTicks": 4,
+      "event": {
+        "eventId": "aid:2",
+        "type": "supply_shock",
+        "durationTicks": 2,
+        "params": {
+          "resource": "water",
+          "productionFactorBasisPoints": 0,
+          "importFactorBasisPoints": 0
+        }
+      }
+    }
+  ],
+  "runTicks": 35,
+  "newEventTypes": [
+    {
+      "eventType": "x_daily_grant",
+      "description": "An emergency grant enters the treasury before maintenance each active day.",
+      "paramsSchema": {
+        "type": "object",
+        "properties": {
+          "amountCents": {
+            "type": "integer",
+            "title": "Daily grant in cents",
+            "minimum": 1,
+            "maximum": 1000000000000000,
+            "default": 50000
+          }
+        },
+        "required": [
+          "amountCents"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "observe": [
+    "Check five grants of 500 credits and the suspension of maintenance when cash runs out.",
+    "During days 4 and 5 power can recover but water production and imports remain blocked."
+  ]
+}

@@ -1,0 +1,60 @@
+{
+  "formatVersion": 1,
+  "scenarioId": "strike",
+  "title": "Practice \u00b7 Utility strike",
+  "summary": "A network loses shifts. Its capacity and the pay for those industrial shifts fall together.",
+  "world": {
+    "name": "Utility strike",
+    "seed": 2002,
+    "initialPopulation": 1000,
+    "initialTreasuryCents": 20000000,
+    "taxRateBasisPoints": 1000,
+    "randomEvents": false
+  },
+  "events": [
+    {
+      "offsetTicks": 4,
+      "event": {
+        "eventId": "strike:strike",
+        "type": "x_strike",
+        "durationTicks": 6,
+        "params": {
+          "resource": "electricity",
+          "workingBasisPoints": 2000
+        }
+      }
+    }
+  ],
+  "runTicks": 30,
+  "newEventTypes": [
+    {
+      "eventType": "x_strike",
+      "description": "A network loses shifts. Its capacity and the pay for those industrial shifts fall together.",
+      "paramsSchema": {
+        "type": "object",
+        "properties": {
+          "resource": {
+            "type": "string",
+            "title": "Resource",
+            "pattern": "^[a-z][a-z0-9_]{0,31}$"
+          },
+          "workingBasisPoints": {
+            "type": "integer",
+            "title": "Shifts worked",
+            "minimum": 0,
+            "maximum": 10000,
+            "default": 2500
+          }
+        },
+        "required": [
+          "resource",
+          "workingBasisPoints"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "observe": [
+    "Check power, water pumps, industrial pay and tax receipts."
+  ]
+}

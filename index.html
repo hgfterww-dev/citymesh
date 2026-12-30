@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>CityMesh · City simulator</title>
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <header>
+      <strong class="logo"
+        ><svg width="32" height="32" viewBox="0 0 32 32">
+          <path fill="#5364ed" d="M1 9 16 1 31 9 16 17ZM1 13 14 20V31L1 24Z" />
+          <path fill="#17b99c" d="M18 20 31 13V24L18 31Z" /></svg
+        >CityMesh</strong
+      >
+      <button id="world" data-open="worlds">My cities</button>
+      <nav>
+        <button class="selected" data-icon="map" id="home">City</button
+        ><button data-icon="users" data-open="people">Residents</button
+        ><button data-icon="chart" data-open="trends">Trends</button
+        ><button data-icon="book" data-open="ledger">Ledger</button>
+      </nav>
+      <button data-open="events" data-icon="bolt">Events</button
+      ><button data-open="forecast" class="primary" data-icon="line">
+        Forecast
+      </button>
+    </header>
+    <main>
+      <canvas
+        id="city"
+        aria-label="Select a block to inspect or build. Drag to pan, scroll to zoom."
+      ></canvas>
+      <div id="hoverBlock" hidden><span></span></div>
+      <div id="pins"></div>
+      <section id="stats" class="panel"></section>
+      <section id="resources" class="panel"></section>
+      <div id="alert"></div>
+      <div id="tools" class="panel">
+        <button id="zones" aria-pressed="false" data-icon="map">
+          Districts
+        </button>
+        <button data-icon="build" data-open="build">Build</button
+        ><button data-icon="sliders" data-open="policy">Policies</button>
+      </div>
+      <div id="clock" class="panel">
+        <b id="day"></b
+        ><button id="play" class="primary" title="Play or pause">▶</button
+        ><button data-step="1">+1d</button><button data-step="7">+7d</button
+        ><button data-step="30">+30d</button>
+      </div>
+      <div id="layerPanel" class="panel" hidden>
+        <label
+          >District layer
+          <select id="layer">
+            <option value="routes">Residents & trips</option>
+            <option value="vacancies">Vacancies</option>
+            <option value="seekers">Jobseekers</option>
+            <option value="housing">Housing pressure</option>
+            <option value="transit">Commuters without seats</option>
+          </select>
+        </label>
+        <small id="legend"></small>
+      </div>
+      <div id="zoom" class="panel">
+        <button
+          data-open="guide"
+          title="City goals and guide"
+          aria-label="Guide"
+        >
+          ?
+        </button>
+        <button id="minus" title="Zoom out">−</button
+        ><button id="reset" title="Center map" data-icon="target"></button
+        ><button id="plus" title="Zoom in">+</button>
+      </div>
+    </main>
+    <dialog id="modal"><div id="content"></div></dialog>
+    <div id="toast" role="status"></div>
+    <script src="/map.js"></script>
+    <script src="/blocks.js"></script>
+    <script src="/app.js"></script>
+  </body>
+</html>

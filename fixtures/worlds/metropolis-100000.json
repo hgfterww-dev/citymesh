@@ -1,0 +1,8 @@
+{
+  "name": "Metropolis",
+  "seed": 4004,
+  "initialPopulation": 100000,
+  "initialTreasuryCents": 2000000000,
+  "taxRateBasisPoints": 1000,
+  "randomEvents": true
+}

@@ -1,0 +1,62 @@
+{
+  "formatVersion": 1,
+  "scenarioId": "epidemic",
+  "title": "Practice \u00b7 Epidemic",
+  "summary": "Illness temporarily reduces available labour and raises household water demand.",
+  "world": {
+    "name": "Epidemic",
+    "seed": 2002,
+    "initialPopulation": 1000,
+    "initialTreasuryCents": 20000000,
+    "taxRateBasisPoints": 1000,
+    "randomEvents": false
+  },
+  "events": [
+    {
+      "offsetTicks": 2,
+      "event": {
+        "eventId": "epidemic:epidemic",
+        "type": "x_epidemic",
+        "durationTicks": 7,
+        "params": {
+          "availableBasisPoints": 5000,
+          "waterBasisPoints": 14000
+        }
+      }
+    }
+  ],
+  "runTicks": 30,
+  "newEventTypes": [
+    {
+      "eventType": "x_epidemic",
+      "description": "Illness temporarily reduces available labour and raises household water demand.",
+      "paramsSchema": {
+        "type": "object",
+        "properties": {
+          "availableBasisPoints": {
+            "type": "integer",
+            "title": "Available workforce",
+            "minimum": 0,
+            "maximum": 10000,
+            "default": 6500
+          },
+          "waterBasisPoints": {
+            "type": "integer",
+            "title": "Water demand",
+            "minimum": 10000,
+            "maximum": 100000,
+            "default": 14000
+          }
+        },
+        "required": [
+          "availableBasisPoints",
+          "waterBasisPoints"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "observe": [
+    "Check workforce, water demand and payroll on days 1, 2 and 9."
+  ]
+}

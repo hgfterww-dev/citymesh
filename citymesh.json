@@ -1,0 +1,5 @@
+{
+  "setup": ["python", "-m", "py_compile", "city.py", "events.py", "districts.py", "households.py", "rules.py", "planning.py", "server.py"],
+  "start": ["python", "server.py"],
+  "test": ["python", "-m", "unittest", "-v"]
+}

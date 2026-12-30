@@ -1,0 +1,213 @@
+{
+  "formatVersion": 1,
+  "sequenceId": "basic-sequence",
+  "summary": "Ordered requests for one world. Numbers in your city will differ; the checks below must hold in every implementation.",
+  "world": {
+    "name": "Sequence check",
+    "seed": 424242,
+    "initialPopulation": 1000,
+    "initialTreasuryCents": 20000000,
+    "taxRateBasisPoints": 1000,
+    "randomEvents": false
+  },
+  "steps": [
+    {
+      "step": 1,
+      "request": "POST /api/v1/worlds",
+      "body": "$world",
+      "expect": [
+        "201",
+        "tick == 0",
+        "population == 1000",
+        "treasuryCents == 20000000",
+        "history has exactly one transaction: initial_endowment 20000000 at tick 0",
+        "productionCapacity > 0 for electricity, water, goods",
+        "jobs > 0",
+        "businesses > 0",
+        "housingCapacity >= population",
+        "INV-01..INV-10"
+      ]
+    },
+    {
+      "step": 2,
+      "request": "POST advance",
+      "body": {
+        "ticks": 10,
+        "expectedTick": 0
+      },
+      "expect": [
+        "200",
+        "tick == 10",
+        "metrics exist for ticks 0..10",
+        "INV-01..INV-10 at every tick 1..10"
+      ]
+    },
+    {
+      "step": 3,
+      "request": "POST advance",
+      "body": {
+        "ticks": 1,
+        "expectedTick": 0
+      },
+      "expect": [
+        "409 tick_conflict",
+        "INV-11: state unchanged, tick == 10"
+      ]
+    },
+    {
+      "step": 4,
+      "request": "GET catalog",
+      "expect": [
+        "buildings include power_plant, water_works, factory, housing",
+        "actions include build, set_tax_rate and one more",
+        "events include the four standard types"
+      ]
+    },
+    {
+      "step": 5,
+      "request": "POST actions",
+      "body": {
+        "actionId": "seq-build-1",
+        "type": "build",
+        "params": {
+          "buildingType": "power_plant"
+        }
+      },
+      "expect": [
+        "201",
+        "replayed == false",
+        "treasuryCents decreased by exactly catalog power_plant costCents",
+        "transactions == [one construction entry of -costCents at tick 10]",
+        "built.power_plant + underConstruction.power_plant increased by 1",
+        "INV-07"
+      ]
+    },
+    {
+      "step": 6,
+      "request": "POST actions (same body as step 5)",
+      "expect": [
+        "200",
+        "replayed == true",
+        "same result and transactions as step 5",
+        "state equal to the state after step 5",
+        "INV-12"
+      ]
+    },
+    {
+      "step": 7,
+      "request": "POST actions",
+      "body": {
+        "actionId": "seq-build-1",
+        "type": "build",
+        "params": {
+          "buildingType": "housing"
+        }
+      },
+      "expect": [
+        "409 idempotency_conflict",
+        "INV-11"
+      ]
+    },
+    {
+      "step": 8,
+      "request": "POST actions",
+      "body": {
+        "actionId": "seq-bad-1",
+        "type": "build",
+        "params": {
+          "buildingType": "no_such_building"
+        }
+      },
+      "expect": [
+        "422 invalid_action",
+        "INV-11"
+      ]
+    },
+    {
+      "step": 9,
+      "request": "POST actions",
+      "body": {
+        "actionId": "seq-tax-1",
+        "type": "set_tax_rate",
+        "params": {
+          "taxRateBasisPoints": 1500
+        }
+      },
+      "expect": [
+        "201",
+        "taxRateBasisPoints == 1500"
+      ]
+    },
+    {
+      "step": 10,
+      "request": "POST events",
+      "body": {
+        "eventId": "seq-blackout-1",
+        "type": "supply_shock",
+        "durationTicks": 5,
+        "params": {
+          "resource": "electricity",
+          "productionFactorBasisPoints": 0,
+          "importFactorBasisPoints": 0
+        }
+      },
+      "expect": [
+        "201",
+        "startTick == 11",
+        "endTick == 15",
+        "activeEvents contains seq-blackout-1"
+      ]
+    },
+    {
+      "step": 11,
+      "request": "POST advance",
+      "body": {
+        "ticks": 5,
+        "expectedTick": 10
+      },
+      "expect": [
+        "200",
+        "for ticks 11..15: electricity productionCapacity == 0, importLimit == 0, produced == 0, imported == 0, served == 0",
+        "INV-16",
+        "INV-01..INV-10 at every tick"
+      ]
+    },
+    {
+      "step": 12,
+      "request": "POST advance",
+      "body": {
+        "ticks": 20,
+        "expectedTick": 15
+      },
+      "expect": [
+        "200",
+        "activeEvents does not contain seq-blackout-1",
+        "INV-01..INV-10 at every tick"
+      ]
+    },
+    {
+      "step": 13,
+      "request": "GET history (no kind filter, all pages via afterSeq)",
+      "expect": [
+        "seq is 1, 2, 3, ... without gaps",
+        "ticks are non-decreasing in seq order",
+        "exactly one action entry for seq-build-1"
+      ]
+    },
+    {
+      "step": 14,
+      "request": "GET history?kind=transaction (all pages)",
+      "expect": [
+        "sum of amountCents == treasuryCents (the change from 0, including initial_endowment)",
+        "INV-07, INV-08"
+      ]
+    },
+    {
+      "step": 15,
+      "request": "Repeat steps 1-14 in a second world, then compare",
+      "expect": [
+        "INV-13: the two worlds are equivalent at tick 35"
+      ]
+    }
+  ]
+}

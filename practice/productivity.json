@@ -1,0 +1,53 @@
+{
+  "formatVersion": 1,
+  "scenarioId": "productivity",
+  "title": "Practice \u00b7 Productivity slump",
+  "summary": "Lower output per worker reduces all network capacities and gross wages.",
+  "world": {
+    "name": "Productivity slump",
+    "seed": 2002,
+    "initialPopulation": 1000,
+    "initialTreasuryCents": 20000000,
+    "taxRateBasisPoints": 1000,
+    "randomEvents": false
+  },
+  "events": [
+    {
+      "offsetTicks": 6,
+      "event": {
+        "eventId": "productivity:productivity",
+        "type": "x_productivity",
+        "durationTicks": 7,
+        "params": {
+          "outputBasisPoints": 5500
+        }
+      }
+    }
+  ],
+  "runTicks": 30,
+  "newEventTypes": [
+    {
+      "eventType": "x_productivity",
+      "description": "Lower output per worker reduces all network capacities and gross wages.",
+      "paramsSchema": {
+        "type": "object",
+        "properties": {
+          "outputBasisPoints": {
+            "type": "integer",
+            "title": "Output per worker",
+            "minimum": 0,
+            "maximum": 10000,
+            "default": 7000
+          }
+        },
+        "required": [
+          "outputBasisPoints"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "observe": [
+    "Compare network capacity, pay and household demand before and after day 12."
+  ]
+}

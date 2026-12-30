@@ -1,0 +1,767 @@
+openapi: 3.1.0
+info:
+  title: CityMesh common simulation contract
+  version: 1.0.0
+  description: |
+    The HTTP contract every CityMesh submission exposes. Meanings, units and invariants
+    are defined in contracts/world-state.md; this file defines shapes and status codes.
+
+    General rules:
+    - Requests and responses are JSON (`application/json; charset=utf-8`).
+    - Request bodies larger than 65536 bytes are answered with `413 payload_too_large`.
+    - Unknown properties are rejected with `400 invalid_request` wherever a schema says
+      `additionalProperties: false`; put your own data under `extensions`. Every request
+      body (config, action, event) accepts an optional `extensions` object of any JSON,
+      which the contract ignores; it is part of the body compared for idempotency.
+    - Numeric fields are JSON integers as the schemas state; money is integer cents (see
+      world-state.md section 2).
+    - The contract needs no authentication. If you add authentication, these endpoints
+      must still work without credentials.
+    - Error precedence: 413, then 404 (unknown world or route), then 400, then 409, then 422.
+    - Every request is answered within 120 seconds.
+    - You may add endpoints and response properties. You may not change the meaning of
+      anything defined here.
+servers:
+  - url: http://127.0.0.1:{port}
+    variables:
+      port:
+        default: "8080"
+        description: The value of the PORT environment variable.
+paths:
+  /health/ready:
+    get:
+      operationId: getReady
+      summary: 200 only when every contract endpoint can be served, including persisted worlds.
+      responses:
+        "200":
+          description: Ready.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status: { const: ready }
+        "503": { $ref: "#/components/responses/Error" }
+  /api/v1/worlds:
+    get:
+      operationId: listWorlds
+      summary: All worlds, oldest first.
+      responses:
+        "200":
+          description: World list.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [worlds]
+                properties:
+                  worlds:
+                    type: array
+                    items: { $ref: "#/components/schemas/WorldSummary" }
+    post:
+      operationId: createWorld
+      summary: Create a world from a config. Tick 0, one initial_endowment transaction.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/WorldConfig" }
+      responses:
+        "201":
+          description: Created. No world is created on any other status.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WorldState" }
+        "400": { $ref: "#/components/responses/Error" }
+        "413": { $ref: "#/components/responses/Error" }
+        "422":
+          description: "`unsupported`: initialPopulation above the maximum your implementation supports (must be at least 10000)."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+  /api/v1/worlds/{worldId}:
+    parameters:
+      - $ref: "#/components/parameters/WorldId"
+    get:
+      operationId: getWorld
+      summary: Current state.
+      responses:
+        "200":
+          description: Current state.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WorldState" }
+        "404": { $ref: "#/components/responses/Error" }
+  /api/v1/worlds/{worldId}/catalog:
+    parameters:
+      - $ref: "#/components/parameters/WorldId"
+    get:
+      operationId: getCatalog
+      summary: What this world supports now, with current costs.
+      responses:
+        "200":
+          description: Catalog.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Catalog" }
+        "404": { $ref: "#/components/responses/Error" }
+  /api/v1/worlds/{worldId}/advance:
+    parameters:
+      - $ref: "#/components/parameters/WorldId"
+    post:
+      operationId: advanceWorld
+      summary: Simulate `ticks` days.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [ticks]
+              properties:
+                ticks: { type: integer, minimum: 1, maximum: 1000 }
+                expectedTick:
+                  type: integer
+                  minimum: 0
+                  description: If present and not equal to the current tick, answer 409 tick_conflict and advance nothing.
+      responses:
+        "200":
+          description: State after the last simulated tick.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WorldState" }
+        "400": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /api/v1/worlds/{worldId}/actions:
+    parameters:
+      - $ref: "#/components/parameters/WorldId"
+    post:
+      operationId: applyAction
+      summary: Apply a player decision at the current tick.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ActionRequest" }
+      responses:
+        "201":
+          description: Accepted and applied.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ActionResponse" }
+        "200":
+          description: Replay of an already accepted action. Nothing applied.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ActionResponse" }
+        "400": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "413": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+  /api/v1/worlds/{worldId}/events:
+    parameters:
+      - $ref: "#/components/parameters/WorldId"
+    post:
+      operationId: injectEvent
+      summary: Schedule a world event.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EventRequest" }
+      responses:
+        "201":
+          description: Accepted and scheduled.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EventResponse" }
+        "200":
+          description: Replay of an already accepted event. Nothing scheduled.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EventResponse" }
+        "400": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "413": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+  /api/v1/worlds/{worldId}/metrics:
+    parameters:
+      - $ref: "#/components/parameters/WorldId"
+      - name: fromTick
+        in: query
+        description: Default max(0, toTick − 99).
+        schema: { type: integer, minimum: 0 }
+      - name: toTick
+        in: query
+        description: Default the current tick. Must not exceed it.
+        schema: { type: integer, minimum: 0 }
+    get:
+      operationId: getMetrics
+      summary: One point per tick, fromTick..toTick inclusive, at most 1000 points.
+      responses:
+        "200":
+          description: Metrics.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [worldId, fromTick, toTick, points]
+                properties:
+                  worldId: { type: string }
+                  fromTick: { type: integer, minimum: 0 }
+                  toTick: { type: integer, minimum: 0 }
+                  points:
+                    type: array
+                    maxItems: 1000
+                    items: { $ref: "#/components/schemas/MetricPoint" }
+        "400":
+          description: "`invalid_request`: fromTick > toTick, toTick > current tick, or more than 1000 points requested."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /api/v1/worlds/{worldId}/history:
+    parameters:
+      - $ref: "#/components/parameters/WorldId"
+      - name: afterSeq
+        in: query
+        schema: { type: integer, minimum: 0, default: 0 }
+      - name: limit
+        in: query
+        schema: { type: integer, minimum: 1, maximum: 1000, default: 100 }
+      - name: kind
+        in: query
+        description: Return only entries of this kind.
+        schema: { $ref: "#/components/schemas/HistoryKind" }
+    get:
+      operationId: getHistory
+      summary: Recorded transactions, accepted actions, events and notices, in seq order.
+      responses:
+        "200":
+          description: A page of history.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [worldId, entries, nextAfterSeq]
+                properties:
+                  worldId: { type: string }
+                  entries:
+                    type: array
+                    maxItems: 1000
+                    items: { $ref: "#/components/schemas/HistoryEntry" }
+                  nextAfterSeq:
+                    description: The seq of the last returned entry when at least one later entry exists (pass it as afterSeq); null when no entry with a higher seq exists, even if the page is exactly `limit` long.
+                    type: [integer, "null"]
+        "400": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+components:
+  parameters:
+    WorldId:
+      name: worldId
+      in: path
+      required: true
+      schema: { $ref: "#/components/schemas/WorldId" }
+  responses:
+    Error:
+      description: Error. See Error.code for the meaning.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+  schemas:
+    WorldId:
+      type: string
+      pattern: "^[A-Za-z0-9_-]{1,64}$"
+    Key:
+      description: Idempotency key, unique per world.
+      type: string
+      pattern: "^[A-Za-z0-9._:-]{1,64}$"
+    Count:
+      type: integer
+      minimum: 0
+      maximum: 9007199254740991
+    BasisPoints:
+      type: integer
+      minimum: 0
+      maximum: 10000
+    ResourceName:
+      description: electricity, water, goods, or one of your own resources.
+      type: string
+      pattern: "^[a-z][a-z0-9_]{0,31}$"
+    Extensions:
+      description: Your own data. Excluded from every contract comparison.
+      type: object
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              type: string
+              description: |
+                Status and code are fixed pairs:
+                400 invalid_request   - malformed JSON, wrong type, missing or unknown property, value out of range
+                404 not_found         - unknown world or route
+                409 idempotency_conflict - key already used with a different body
+                409 tick_conflict     - expectedTick differs from the current tick
+                413 payload_too_large - body over 65536 bytes
+                422 insufficient_funds - cost greater than treasuryCents
+                422 invalid_action    - well-formed action that cannot apply (unknown buildingType, invalid location, ...)
+                422 invalid_event     - well-formed event that cannot apply (unknown resource, startTick not in the future, ...)
+                422 unsupported       - action or event type, or population size, that this implementation does not support
+                503 not_ready         - starting up
+                500 internal_error    - a bug
+              enum:
+                - invalid_request
+                - not_found
+                - idempotency_conflict
+                - tick_conflict
+                - payload_too_large
+                - insufficient_funds
+                - invalid_action
+                - invalid_event
+                - unsupported
+                - not_ready
+                - internal_error
+            message: { type: string, description: Human-readable. Never checked. }
+            details: { type: object }
+    WorldConfig:
+      type: object
+      additionalProperties: false
+      required: [name, seed, initialPopulation, initialTreasuryCents, taxRateBasisPoints, randomEvents]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 80 }
+        seed: { type: integer, minimum: 0, maximum: 4294967295 }
+        initialPopulation:
+          type: integer
+          minimum: 1
+          maximum: 1000000
+          description: The world starts with exactly this population.
+        initialTreasuryCents:
+          type: integer
+          minimum: 0
+          maximum: 1000000000000000
+          description: The world starts with exactly this treasury.
+        taxRateBasisPoints: { type: integer, minimum: 0, maximum: 5000 }
+        randomEvents:
+          type: boolean
+          description: false = no spontaneous events of any kind; the world changes only through your deterministic rules, actions and injected events.
+        extensions: { $ref: "#/components/schemas/Extensions" }
+    WorldSummary:
+      type: object
+      required: [worldId, name, tick, population]
+      properties:
+        worldId: { $ref: "#/components/schemas/WorldId" }
+        name: { type: string }
+        tick: { $ref: "#/components/schemas/Count" }
+        population: { $ref: "#/components/schemas/Count" }
+    Resource:
+      type: object
+      required:
+        - unit
+        - storable
+        - productionCapacity
+        - produced
+        - importLimit
+        - imported
+        - importPricePer1000Cents
+        - exported
+        - demand
+        - served
+        - stockStart
+        - stockEnd
+        - storageCapacity
+      properties:
+        unit: { type: string, description: "kWh, L or unit for the required resources." }
+        storable: { type: boolean }
+        productionCapacity: { $ref: "#/components/schemas/Count" }
+        produced: { $ref: "#/components/schemas/Count" }
+        importLimit: { $ref: "#/components/schemas/Count" }
+        imported: { $ref: "#/components/schemas/Count" }
+        importPricePer1000Cents: { $ref: "#/components/schemas/Count" }
+        exported: { $ref: "#/components/schemas/Count" }
+        demand: { $ref: "#/components/schemas/Count" }
+        served: { $ref: "#/components/schemas/Count" }
+        stockStart: { $ref: "#/components/schemas/Count" }
+        stockEnd: { $ref: "#/components/schemas/Count" }
+        storageCapacity: { $ref: "#/components/schemas/Count" }
+        extensions: { $ref: "#/components/schemas/Extensions" }
+    Resources:
+      type: object
+      required: [electricity, water, goods]
+      properties:
+        electricity: { $ref: "#/components/schemas/Resource" }
+        water: { $ref: "#/components/schemas/Resource" }
+        goods: { $ref: "#/components/schemas/Resource" }
+      additionalProperties: { $ref: "#/components/schemas/Resource" }
+    CityFigures:
+      type: object
+      required:
+        - tick
+        - population
+        - labourForce
+        - employed
+        - jobs
+        - businesses
+        - housingCapacity
+        - happinessBasisPoints
+        - taxRateBasisPoints
+        - treasuryCents
+        - debtCents
+        - resources
+      properties:
+        tick: { $ref: "#/components/schemas/Count" }
+        population: { $ref: "#/components/schemas/Count" }
+        labourForce: { $ref: "#/components/schemas/Count" }
+        employed: { $ref: "#/components/schemas/Count" }
+        jobs: { $ref: "#/components/schemas/Count" }
+        businesses: { $ref: "#/components/schemas/Count" }
+        housingCapacity: { $ref: "#/components/schemas/Count" }
+        happinessBasisPoints: { $ref: "#/components/schemas/BasisPoints" }
+        taxRateBasisPoints: { type: integer, minimum: 0, maximum: 5000 }
+        treasuryCents: { $ref: "#/components/schemas/Count" }
+        debtCents: { $ref: "#/components/schemas/Count" }
+        resources: { $ref: "#/components/schemas/Resources" }
+        extensions: { $ref: "#/components/schemas/Extensions" }
+    MetricPoint:
+      description: The city figures at the end of tick `tick`, including actions and events accepted while the world was at that tick. The point for the current tick equals the current state.
+      allOf:
+        - $ref: "#/components/schemas/CityFigures"
+    WorldState:
+      allOf:
+        - $ref: "#/components/schemas/CityFigures"
+        - type: object
+          required: [worldId, name, seed, randomEvents, buildings, activeEvents]
+          properties:
+            worldId: { $ref: "#/components/schemas/WorldId" }
+            name: { type: string }
+            seed: { type: integer, minimum: 0, maximum: 4294967295 }
+            randomEvents: { type: boolean }
+            buildings:
+              type: object
+              required: [built, underConstruction]
+              properties:
+                built:
+                  description: Completed buildings per buildingType. Types with zero may be omitted.
+                  type: object
+                  additionalProperties: { $ref: "#/components/schemas/Count" }
+                underConstruction:
+                  type: object
+                  additionalProperties: { $ref: "#/components/schemas/Count" }
+            activeEvents:
+              description: Accepted events, in seq order, listed while endTick ≥ tick + 1 - that is at world ticks acceptTick..endTick − 1 - and absent from world tick endTick on (its last active tick has then been computed).
+              type: array
+              items:
+                type: object
+                required: [eventId, type, source, startTick, endTick]
+                properties:
+                  eventId: { type: [string, "null"], description: null for events your simulation generated. }
+                  type: { type: string }
+                  source: { enum: [api, random, simulation] }
+                  startTick: { $ref: "#/components/schemas/Count" }
+                  endTick: { $ref: "#/components/schemas/Count" }
+    Catalog:
+      type: object
+      required: [resources, buildings, actions, events]
+      properties:
+        resources:
+          type: array
+          items:
+            type: object
+            required: [resource, unit, storable]
+            properties:
+              resource: { $ref: "#/components/schemas/ResourceName" }
+              unit: { type: string }
+              storable: { type: boolean }
+        buildings:
+          description: Must include power_plant, water_works, factory and housing.
+          type: array
+          items:
+            type: object
+            required: [buildingType, costCents, buildTicks, upkeepCentsPerTick, description]
+            properties:
+              buildingType: { type: string, pattern: "^[a-z][a-z0-9_]{0,31}$" }
+              costCents:
+                type: integer
+                minimum: 1
+                maximum: 9007199254740991
+                description: Exactly what a build action of this type deducts right now.
+              buildTicks: { type: integer, minimum: 0, maximum: 30 }
+              upkeepCentsPerTick: { $ref: "#/components/schemas/Count" }
+              description: { type: string }
+        actions:
+          description: Must include build, set_tax_rate and at least one action type of your own.
+          type: array
+          items:
+            type: object
+            required: [actionType, description]
+            properties:
+              actionType: { type: string }
+              description: { type: string }
+              paramsSchema: { type: object, description: Optional JSON Schema of params. }
+        events:
+          description: Must include supply_shock, demand_shock, import_price_shock and population_influx.
+          type: array
+          items:
+            type: object
+            required: [eventType, description]
+            properties:
+              eventType: { type: string }
+              description: { type: string }
+              paramsSchema: { type: object }
+    ActionRequest:
+      description: Standard types are validated exactly as below; your own types use their own params.
+      type: object
+      required: [actionId, type, params]
+      properties:
+        actionId: { $ref: "#/components/schemas/Key" }
+        extensions: { $ref: "#/components/schemas/Extensions" }
+        type: { type: string, pattern: "^[a-z][a-z0-9_]{0,63}$" }
+        params: { type: object }
+      oneOf:
+        - $ref: "#/components/schemas/BuildAction"
+        - $ref: "#/components/schemas/SetTaxRateAction"
+        - $ref: "#/components/schemas/CustomAction"
+    BuildAction:
+      type: object
+      additionalProperties: false
+      required: [actionId, type, params]
+      properties:
+        actionId: { $ref: "#/components/schemas/Key" }
+        extensions: { $ref: "#/components/schemas/Extensions" }
+        type: { const: build }
+        params:
+          type: object
+          additionalProperties: false
+          required: [buildingType]
+          properties:
+            buildingType: { type: string }
+            location:
+              description: Optional. When omitted, your simulation chooses a location deterministically.
+              type: object
+              additionalProperties: false
+              required: [x, y]
+              properties:
+                x: { type: integer, minimum: 0 }
+                y: { type: integer, minimum: 0 }
+    SetTaxRateAction:
+      type: object
+      additionalProperties: false
+      required: [actionId, type, params]
+      properties:
+        actionId: { $ref: "#/components/schemas/Key" }
+        extensions: { $ref: "#/components/schemas/Extensions" }
+        type: { const: set_tax_rate }
+        params:
+          type: object
+          additionalProperties: false
+          required: [taxRateBasisPoints]
+          properties:
+            taxRateBasisPoints: { type: integer, minimum: 0, maximum: 5000 }
+    CustomAction:
+      type: object
+      additionalProperties: false
+      required: [actionId, type, params]
+      properties:
+        actionId: { $ref: "#/components/schemas/Key" }
+        extensions: { $ref: "#/components/schemas/Extensions" }
+        type:
+          type: string
+          not: { enum: [build, set_tax_rate] }
+        params: { type: object }
+    ActionResponse:
+      type: object
+      required: [actionId, type, tick, replayed, result, transactions, state]
+      properties:
+        actionId: { $ref: "#/components/schemas/Key" }
+        type: { type: string }
+        tick: { $ref: "#/components/schemas/Count", description: The tick at which it was accepted. }
+        replayed: { type: boolean }
+        result: { type: object, description: Your description of the effect. Identical on replay. }
+        transactions:
+          description: The transactions this action created (empty if none). Identical on replay.
+          type: array
+          items: { $ref: "#/components/schemas/TransactionEntry" }
+        state:
+          description: The current state (on a replay too).
+          allOf:
+            - $ref: "#/components/schemas/WorldState"
+    EventRequest:
+      type: object
+      additionalProperties: false
+      required: [eventId, type, params]
+      properties:
+        eventId: { $ref: "#/components/schemas/Key" }
+        extensions: { $ref: "#/components/schemas/Extensions" }
+        type: { type: string, pattern: "^[a-z][a-z0-9_]{0,63}$" }
+        startTick: { type: integer, minimum: 1, description: Default current tick + 1. Must be greater than the current tick. }
+        durationTicks: { type: integer, minimum: 1, maximum: 10000, default: 1 }
+        params: { type: object }
+      oneOf:
+        - $ref: "#/components/schemas/SupplyShock"
+        - $ref: "#/components/schemas/DemandShock"
+        - $ref: "#/components/schemas/ImportPriceShock"
+        - $ref: "#/components/schemas/PopulationInflux"
+        - $ref: "#/components/schemas/CustomEvent"
+    EventCommon:
+      type: object
+      properties:
+        eventId: { $ref: "#/components/schemas/Key" }
+        extensions: { $ref: "#/components/schemas/Extensions" }
+        startTick: { type: integer, minimum: 1 }
+        durationTicks: { type: integer, minimum: 1, maximum: 10000 }
+    SupplyShock:
+      allOf:
+        - $ref: "#/components/schemas/EventCommon"
+        - type: object
+          required: [eventId, type, params]
+          properties:
+            type: { const: supply_shock }
+            params:
+              type: object
+              additionalProperties: false
+              required: [resource, productionFactorBasisPoints, importFactorBasisPoints]
+              properties:
+                resource: { $ref: "#/components/schemas/ResourceName" }
+                productionFactorBasisPoints: { type: integer, minimum: 0, maximum: 10000 }
+                importFactorBasisPoints: { type: integer, minimum: 0, maximum: 10000 }
+    DemandShock:
+      allOf:
+        - $ref: "#/components/schemas/EventCommon"
+        - type: object
+          required: [eventId, type, params]
+          properties:
+            type: { const: demand_shock }
+            params:
+              type: object
+              additionalProperties: false
+              required: [resource, demandFactorBasisPoints]
+              properties:
+                resource: { $ref: "#/components/schemas/ResourceName" }
+                demandFactorBasisPoints: { type: integer, minimum: 0, maximum: 100000 }
+    ImportPriceShock:
+      allOf:
+        - $ref: "#/components/schemas/EventCommon"
+        - type: object
+          required: [eventId, type, params]
+          properties:
+            type: { const: import_price_shock }
+            params:
+              type: object
+              additionalProperties: false
+              required: [resource, priceFactorBasisPoints]
+              properties:
+                resource: { $ref: "#/components/schemas/ResourceName" }
+                priceFactorBasisPoints: { type: integer, minimum: 0, maximum: 100000 }
+    PopulationInflux:
+      allOf:
+        - $ref: "#/components/schemas/EventCommon"
+        - type: object
+          required: [eventId, type, params]
+          properties:
+            type: { const: population_influx }
+            durationTicks: { const: 1 }
+            params:
+              type: object
+              additionalProperties: false
+              required: [people]
+              properties:
+                people: { type: integer, minimum: 1, maximum: 1000000 }
+    CustomEvent:
+      allOf:
+        - $ref: "#/components/schemas/EventCommon"
+        - type: object
+          required: [eventId, type, params]
+          properties:
+            type:
+              type: string
+              not: { enum: [supply_shock, demand_shock, import_price_shock, population_influx] }
+            params: { type: object }
+    EventResponse:
+      type: object
+      required: [eventId, type, replayed, startTick, endTick, state]
+      properties:
+        eventId: { $ref: "#/components/schemas/Key" }
+        type: { type: string }
+        replayed: { type: boolean }
+        startTick: { $ref: "#/components/schemas/Count" }
+        endTick: { $ref: "#/components/schemas/Count", description: startTick + durationTicks − 1 }
+        state: { $ref: "#/components/schemas/WorldState" }
+    HistoryKind:
+      type: string
+      enum: [transaction, action, event, notice]
+    HistoryBase:
+      type: object
+      required: [seq, tick, kind]
+      properties:
+        seq: { type: integer, minimum: 1, description: "1, 2, 3, ... per world, no gaps." }
+        tick: { $ref: "#/components/schemas/Count" }
+        kind: { $ref: "#/components/schemas/HistoryKind" }
+        details: { type: object }
+    TransactionEntry:
+      allOf:
+        - $ref: "#/components/schemas/HistoryBase"
+        - type: object
+          required: [category, amountCents]
+          properties:
+            kind: { const: transaction }
+            category:
+              type: string
+              description: A category from world-state.md section 4, or your own starting with x_.
+              pattern: "^(initial_endowment|tax|export|loan|grant|other_income|construction|upkeep|import|interest|loan_repayment|subsidy|other_expense|x_[a-z0-9_]{1,40})$"
+            amountCents:
+              type: integer
+              minimum: -9007199254740991
+              maximum: 9007199254740991
+              not: { const: 0 }
+            description: { type: string }
+    ActionEntry:
+      allOf:
+        - $ref: "#/components/schemas/HistoryBase"
+        - type: object
+          required: [actionId, actionType]
+          properties:
+            kind: { const: action }
+            actionId: { $ref: "#/components/schemas/Key" }
+            actionType: { type: string }
+    EventEntry:
+      allOf:
+        - $ref: "#/components/schemas/HistoryBase"
+        - type: object
+          required: [eventId, eventType, source, startTick, endTick]
+          properties:
+            kind: { const: event }
+            eventId: { type: [string, "null"] }
+            eventType: { type: string }
+            source: { enum: [api, random, simulation] }
+            startTick: { $ref: "#/components/schemas/Count" }
+            endTick: { $ref: "#/components/schemas/Count" }
+    NoticeEntry:
+      allOf:
+        - $ref: "#/components/schemas/HistoryBase"
+        - type: object
+          required: [message]
+          properties:
+            kind: { const: notice }
+            message: { type: string }
+    HistoryEntry:
+      oneOf:
+        - $ref: "#/components/schemas/TransactionEntry"
+        - $ref: "#/components/schemas/ActionEntry"
+        - $ref: "#/components/schemas/EventEntry"
+        - $ref: "#/components/schemas/NoticeEntry"
+      discriminator:
+        propertyName: kind
+        mapping:
+          transaction: "#/components/schemas/TransactionEntry"
+          action: "#/components/schemas/ActionEntry"
+          event: "#/components/schemas/EventEntry"
+          notice: "#/components/schemas/NoticeEntry"

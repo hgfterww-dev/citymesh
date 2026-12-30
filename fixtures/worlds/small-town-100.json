@@ -1,0 +1,8 @@
+{
+  "name": "Small town",
+  "seed": 1001,
+  "initialPopulation": 100,
+  "initialTreasuryCents": 2000000,
+  "taxRateBasisPoints": 1000,
+  "randomEvents": true
+}

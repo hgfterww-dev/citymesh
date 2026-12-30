@@ -1,0 +1,51 @@
+{
+  "formatVersion": 1,
+  "scenarioId": "example-dry-season",
+  "title": "Example: dry season",
+  "summary": "Water production halves for 30 days while demand rises, then 300 people arrive looking for work.",
+  "world": {
+    "name": "Dry season",
+    "seed": 7007,
+    "initialPopulation": 1000,
+    "initialTreasuryCents": 20000000,
+    "taxRateBasisPoints": 1000,
+    "randomEvents": false
+  },
+  "events": [
+    {
+      "offsetTicks": 10,
+      "event": {
+        "eventId": "example-dry-season:supply",
+        "type": "supply_shock",
+        "durationTicks": 30,
+        "params": { "resource": "water", "productionFactorBasisPoints": 5000, "importFactorBasisPoints": 10000 }
+      }
+    },
+    {
+      "offsetTicks": 10,
+      "event": {
+        "eventId": "example-dry-season:demand",
+        "type": "demand_shock",
+        "durationTicks": 30,
+        "params": { "resource": "water", "demandFactorBasisPoints": 13000 }
+      }
+    },
+    {
+      "offsetTicks": 25,
+      "event": {
+        "eventId": "example-dry-season:influx",
+        "type": "population_influx",
+        "params": { "people": 300 }
+      }
+    }
+  ],
+  "runTicks": 90,
+  "newEventTypes": [],
+  "observe": [
+    "Water served stays below demand for part of ticks 10-39, and water imports or their cost rise.",
+    "Happiness during ticks 10-39 is lower than in the same world without the scenario.",
+    "Population rises by 300 at tick 25; housing, jobs and resource demand respond.",
+    "After tick 39 water production returns to its base value; the city recovers or declines according to your rules.",
+    "All invariants in contracts/world-state.md hold at every tick."
+  ]
+}

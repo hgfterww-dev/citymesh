@@ -1,0 +1,8 @@
+{
+  "name": "Large city",
+  "seed": 3003,
+  "initialPopulation": 10000,
+  "initialTreasuryCents": 200000000,
+  "taxRateBasisPoints": 1000,
+  "randomEvents": true
+}

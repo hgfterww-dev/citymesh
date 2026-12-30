@@ -1,0 +1,41 @@
+{
+  "formatVersion": 1,
+  "scenarioId": "construction_delay",
+  "title": "Practice \u00b7 Construction stoppage",
+  "summary": "Pause work on batches and upgrades. New orders include scheduled stops, capped at 30 days. Existing single builds keep their promised dates.",
+  "world": {
+    "name": "Construction stoppage",
+    "seed": 2002,
+    "initialPopulation": 1000,
+    "initialTreasuryCents": 20000000,
+    "taxRateBasisPoints": 1000,
+    "randomEvents": false
+  },
+  "events": [
+    {
+      "offsetTicks": 2,
+      "event": {
+        "eventId": "construction_delay:construction_delay",
+        "type": "x_construction_delay",
+        "durationTicks": 4,
+        "params": {}
+      }
+    }
+  ],
+  "runTicks": 30,
+  "newEventTypes": [
+    {
+      "eventType": "x_construction_delay",
+      "description": "Pause work on batches and upgrades. New orders include scheduled stops, capped at 30 days. Existing single builds keep their promised dates.",
+      "paramsSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "observe": [
+    "Schedule only, then order two housing blocks on day zero. They finish on day 7 and open on day 8."
+  ]
+}

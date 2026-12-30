@@ -1,0 +1,72 @@
+# Free stack: ignore build output and local state of any language.
+# contracts/, fixtures/ and acceptance/ are part of the submission: never ignore them.
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+
+# Secrets and local environment (commit an .env.example instead)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# JavaScript / TypeScript
+node_modules/
+.next/
+.nuxt/
+.svelte-kit/
+.parcel-cache/
+.turbo/
+*.tsbuildinfo
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+
+# JVM / Kotlin / Gradle
+.gradle/
+*.class
+
+# Rust, Go, C/C++, .NET, Dart, Swift
+target/
+/bin/
+/obj/
+/*/obj/
+**/bin/Debug/
+**/bin/Release/
+.dart_tool/
+/.build/
+Pods/
+DerivedData/
+
+# Build output and caches
+/build/
+/dist/
+/out/
+.cache/
+
+# Test and coverage output
+coverage/
+.coverage
+htmlcov/
+.nyc_output/
+
+# Local databases, logs, temp
+*.db
+*.sqlite
+*.sqlite3
+*.log
+/tmp/
+
+/data/

@@ -1,0 +1,60 @@
+{
+  "formatVersion": 1,
+  "scenarioId": "destruction",
+  "title": "Practice \u00b7 Damage to water infrastructure",
+  "summary": "Permanently remove a share of remaining original capacity. New buildings can replace it. Stored goods and water survive.",
+  "world": {
+    "name": "Damage to water infrastructure",
+    "seed": 2002,
+    "initialPopulation": 1000,
+    "initialTreasuryCents": 20000000,
+    "taxRateBasisPoints": 1000,
+    "randomEvents": false
+  },
+  "events": [
+    {
+      "offsetTicks": 5,
+      "event": {
+        "eventId": "destruction:destruction",
+        "type": "x_destruction",
+        "durationTicks": 1,
+        "params": {
+          "resource": "water",
+          "lossBasisPoints": 7500
+        }
+      }
+    }
+  ],
+  "runTicks": 30,
+  "newEventTypes": [
+    {
+      "eventType": "x_destruction",
+      "description": "Permanently remove a share of remaining original capacity. New buildings can replace it. Stored goods and water survive.",
+      "paramsSchema": {
+        "type": "object",
+        "properties": {
+          "resource": {
+            "type": "string",
+            "title": "Resource",
+            "pattern": "^[a-z][a-z0-9_]{0,31}$"
+          },
+          "lossBasisPoints": {
+            "type": "integer",
+            "title": "Capacity destroyed",
+            "minimum": 1,
+            "maximum": 10000,
+            "default": 6000
+          }
+        },
+        "required": [
+          "resource",
+          "lossBasisPoints"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "observe": [
+    "Water capacity stays lower after day 5. Build water works to replace it."
+  ]
+}

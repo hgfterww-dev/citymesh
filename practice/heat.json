@@ -1,0 +1,98 @@
+{
+  "formatVersion": 1,
+  "scenarioId": "heat",
+  "title": "Practice \u00b7 Cooling demand",
+  "summary": "Heat stresses two networks during an electricity price spike. Demand multipliers apply in list order with flooring after each step.",
+  "world": {
+    "name": "Cooling demand",
+    "seed": 72,
+    "randomEvents": false,
+    "initialPopulation": 1000,
+    "initialTreasuryCents": 20000000,
+    "taxRateBasisPoints": 1000
+  },
+  "events": [
+    {
+      "offsetTicks": 5,
+      "event": {
+        "eventId": "heat:1",
+        "type": "x_heatwave",
+        "durationTicks": 12,
+        "params": {
+          "powerBasisPoints": 16333,
+          "waterBasisPoints": 17500
+        }
+      }
+    },
+    {
+      "offsetTicks": 3,
+      "event": {
+        "eventId": "heat:2",
+        "type": "import_price_shock",
+        "durationTicks": 8,
+        "params": {
+          "resource": "electricity",
+          "priceFactorBasisPoints": 25000
+        }
+      }
+    },
+    {
+      "offsetTicks": 8,
+      "event": {
+        "eventId": "heat:3",
+        "type": "demand_shock",
+        "durationTicks": 3,
+        "params": {
+          "resource": "electricity",
+          "demandFactorBasisPoints": 11234
+        }
+      }
+    },
+    {
+      "offsetTicks": 11,
+      "event": {
+        "eventId": "heat:4",
+        "type": "population_influx",
+        "durationTicks": 1,
+        "params": {
+          "people": 150
+        }
+      }
+    }
+  ],
+  "runTicks": 35,
+  "newEventTypes": [
+    {
+      "eventType": "x_heatwave",
+      "description": "Heat raises electricity demand for cooling and water demand for households.",
+      "paramsSchema": {
+        "type": "object",
+        "properties": {
+          "powerBasisPoints": {
+            "type": "integer",
+            "title": "Electricity demand",
+            "minimum": 10000,
+            "maximum": 100000,
+            "default": 16000
+          },
+          "waterBasisPoints": {
+            "type": "integer",
+            "title": "Water demand",
+            "minimum": 10000,
+            "maximum": 100000,
+            "default": 17500
+          }
+        },
+        "required": [
+          "powerBasisPoints",
+          "waterBasisPoints"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "observe": [
+    "Compare the import bill before and during the overlap.",
+    "Check power, water and factory service during days 5 to 16 and after day 16."
+  ]
+}
